@@ -141,6 +141,18 @@ textarea:focus,input:focus-visible,button:focus-visible{outline:2px solid var(--
 #offline{background:var(--ink);color:var(--paper)}
 body:not([data-tab=map]) .pills{display:none}
 .bstat{font-weight:700;color:var(--ink)!important}
+.panel{padding-bottom:0}
+.appfoot{background:#141414;color:#e6e3df;margin:36px -16px 0;padding:28px 22px calc(28px + var(--sb));position:relative}
+.appfoot::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#e4002b,#ff5a5f,#e4002b)}
+.appfoot .fin{max-width:640px;margin:0 auto;display:grid;gap:16px}
+.fbrand{display:flex;align-items:center;gap:10px}
+.fbrand img{width:26px;height:26px;border-radius:7px}
+.fbrand b{font-size:18px;color:#fff;font-stretch:112%}
+.ftag{margin:2px 0 0;font-style:italic;color:#ff5a5f;font-size:14px}
+.fnav{display:flex;flex-wrap:wrap;gap:6px 18px}
+.fnav button{border:0;background:none;color:#e6e3df;font-size:14px;font-weight:600;padding:4px 0;min-height:32px}
+.fmeta{font-size:13px;line-height:1.6;color:#a9a5a0}
+.fsmall{font-size:12px;color:#86827d;border-top:1px solid rgba(255,255,255,.1);padding-top:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -290,6 +302,12 @@ body:not([data-tab=map]) .pills{display:none}
   </div>
 </section>
 
+<template id="footTpl"><footer class="appfoot"><div class="fin">
+  <div><div class="fbrand"><img src="icons/apple-touch-icon-v2.png" alt=""><b>Scout</b></div><p class="ftag">Mark it now. Shoot it right.</p></div>
+  <nav class="fnav"><button data-go="map">Map</button><button data-go="open">To shoot</button><button data-go="log">Log</button><button data-go="backup">Back up data</button></nav>
+  <div class="fmeta"></div>
+  <div class="fsmall"><span>&copy; 2026 Sean Jarnagin</span><span>Version 3.0 &middot; Atlanta, GA</span></div>
+</div></footer></template>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="vendor/leaflet.js"></script>
@@ -783,6 +801,7 @@ function paintBackup(){
   const ch = n + (n === 1 ? ' spot changed' : ' spots changed');
   $('#nudge').hidden = !(n > 0 && (days >= 7 || n >= 5));
   $('#nudgeTxt').textContent = ch;
+  if (typeof paintFoot === 'function') paintFoot();
   $('#bStat').textContent = (last ? 'Last backup ' + fmtDate(last) : 'Never backed up') + ' \u00b7 ' + (n ? ch + ' since' : 'up to date');
 }
 $('#nudge').onclick = () => { showTab('log'); $('#dataSec').scrollIntoView({ block: 'start' }); };
@@ -1061,7 +1080,19 @@ function renderLog(){
   if (!list.length) { box.innerHTML = '<p class="empty">Nothing here yet. Open a pin and tap Log a visit after you go back.</p>'; return; }
   for (const p of list) box.append(card(p, 'log'));
 }
-function refreshPages(){ if (tab === 'open') renderOpen(); if (tab === 'log') renderLog(); }
+function refreshPages(){ if (tab === 'open') renderOpen(); if (tab === 'log') renderLog(); paintFoot(); }
+for (const p of ['#pOpen', '#pLog']) {
+  const f = $('#footTpl').content.cloneNode(true); $(p).append(f);
+}
+for (const b of document.querySelectorAll('.fnav button')) b.onclick = () => {
+  const g = b.dataset.go;
+  if (g === 'backup') { showTab('log'); $('#dataSec').scrollIntoView({ block: 'start' }); } else { showTab(g); if (g !== 'map') $('#' + (g === 'open' ? 'pOpen' : 'pLog')).scrollTop = 0; }
+};
+function paintFoot(){
+  const open = pins.filter(isOpen).length, done = pins.length - open, last = +ls.get('scout-bk-last') || 0;
+  const t = open + (open === 1 ? ' spot' : ' spots') + ' to shoot \u00b7 ' + done + ' logged \u00b7 ' + (last ? 'last backup ' + fmtDate(last) : 'not backed up yet');
+  for (const m of document.querySelectorAll('.fmeta')) m.textContent = t;
+}
 $('#sortChips').onclick = e => {
   const b = e.target.closest('.chip'); if (!b) return;
   sortMode = b.dataset.s; ls.set('scout-sort', sortMode);
