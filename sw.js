@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || url.origin !== location.origin) return; // map images go straight to the network
   if (req.mode === 'navigate') {
     // Newest app when there's signal; the saved copy when there isn't (or it's crawling).
-    e.respondWith(Promise.race([fetch(req), late(4000)])
+    e.respondWith(Promise.race([fetch(req, { cache: 'no-cache' }), late(4000)])
       .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy)); return res; })
       .catch(() => caches.match('index.html').then(r => r || fetch(req))));
     return;
