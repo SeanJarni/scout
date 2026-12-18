@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scout">
+<meta name="theme-color" content="#141414">
+<title>Scout</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#141414;--paper:#fff;--red:#e4002b;--grey:#6b6b6b;--line:#e3e3e3;--sheet:#fff;--muted:#f3f3f1;--green:#1f7a3a;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--ink:#f2f2f2;--paper:#0e0e0e;--sheet:#1a1a1a;--line:#2e2e2e;--muted:#242424;--grey:#9a9a9a;--green:#4cc274}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:16px/1.45 Archivo,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#map{position:fixed;inset:0;z-index:1;background:#d9d9d4}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.top{position:fixed;top:0;left:0;right:0;z-index:800;padding:calc(var(--st) + 10px) 12px 10px;display:flex;align-items:center;gap:8px;pointer-events:none}
+.brand{pointer-events:auto;background:var(--red);color:#fff;font-weight:800;font-stretch:112%;padding:9px 12px;border-radius:12px;font-size:17px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.seg{pointer-events:auto;margin-left:auto;display:flex;background:var(--sheet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:3px}
+.seg button{border:0;background:none;padding:8px 11px;border-radius:9px;font-weight:600;min-height:40px;display:flex;gap:5px;align-items:center}
+.seg button.on{background:var(--ink);color:var(--paper)}
+.badge{font-size:12px;background:var(--red);color:#fff;border-radius:9px;padding:0 6px;line-height:18px}
+.badge:empty{display:none}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:500;padding:12px 14px calc(var(--sb) + 18px);display:flex;align-items:center;justify-content:center;gap:12px;pointer-events:none}
+.dock>*{pointer-events:auto}
+.drop{border:0;background:var(--red);color:#fff;font-weight:800;font-stretch:112%;font-size:19px;padding:0 26px;height:64px;border-radius:32px;box-shadow:0 6px 18px rgba(228,0,43,.4);display:flex;align-items:center;gap:10px;white-space:nowrap}
+.drop:active{transform:scale(.97)}
+.drop:disabled{opacity:.75}
+.drop svg{width:22px;height:22px}
+.round{width:52px;height:52px;border-radius:26px;border:0;background:var(--sheet);box-shadow:0 2px 10px rgba(0,0,0,.22);display:grid;place-items:center;flex:none}
+.round.on{background:var(--ink);color:var(--paper)}
+.round svg{width:22px;height:22px}
+.toast{position:fixed;left:50%;bottom:calc(var(--sb) + 96px);transform:translate(-50%,10px);z-index:950;background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:12px;font-size:15px;max-width:min(92vw,420px);text-align:center;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.leaflet-bottom{bottom:calc(var(--sb) + 96px)}
+.leaflet-control-attribution{font-size:10px}
+.pinwrap{background:none;border:0}
+.pin{width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--red);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.35);overflow:hidden;transition:transform .15s}
+.pin img{width:100%;height:100%;object-fit:cover;transform:rotate(45deg) scale(1.45)}
+.retry .pin{border-color:#f0b400}
+.sel .pin{transform:rotate(-45deg) scale(1.3);border-color:var(--ink)}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:850;background:var(--sheet);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.25);max-height:86vh;overflow-y:auto;padding:6px 18px calc(var(--sb) + 18px);transform:translateY(105%);transition:transform .22s ease;max-width:640px;margin:0 auto}
+.sheet.open{transform:none}
+#vsheet{z-index:900}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:6px auto 10px}
+.shead{display:flex;gap:10px;align-items:center}
+.shead input,.shead h3{flex:1;border:0;background:none;font-size:22px;font-weight:800;font-stretch:108%;padding:6px 0;outline:none;margin:0}
+.shead input::placeholder{color:var(--grey)}
+.x{width:44px;height:44px;border:0;border-radius:22px;background:var(--muted);font-size:22px;line-height:1;flex:none}
+.meta{color:var(--grey);font-size:13px;margin:0 0 12px;font-variant-numeric:tabular-nums}
+.outcome{display:none;margin:0 0 12px;padding:10px 12px;border-radius:12px;font-weight:700}
+.outcome.shot{display:block;background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+.outcome.abandoned{display:block;background:var(--muted);color:var(--grey)}
+.ph{position:relative;aspect-ratio:4/3;background:var(--muted);border-radius:14px;overflow:hidden;display:grid;place-items:center}
+.ph.small{aspect-ratio:16/9}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.ph.has img{display:block}
+.ph.has .phadd{display:none}
+.ph.fit img{object-fit:contain;background:#000}
+.phadd{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--grey);font-weight:600;padding:24px;cursor:pointer;text-align:center}
+.phadd b{font-size:34px;line-height:1;color:var(--ink)}
+.phrow{display:none;gap:8px;margin-top:8px}
+.phrow.show{display:flex}
+label.f,.f{display:block;font-size:13px;font-weight:700;margin:16px 0 6px}
+textarea,input[type=date]{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--paper);padding:10px 12px;font-size:16px}
+textarea{min-height:72px;resize:vertical}
+input[type=date]{min-height:44px}
+textarea:focus,input:focus-visible,button:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+.sun{margin-top:16px;padding:12px;border-radius:12px;background:var(--muted)}
+.sun .sh{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.sun .sh b{font-size:13px}
+.sun input{width:auto;min-height:36px;padding:4px 8px;font-size:15px}
+.sun dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0 0;font-size:15px}
+.sun dt{color:var(--grey)}
+.sun dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:12px;min-height:44px;padding:0 14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink);cursor:pointer}
+.btn.main{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.wide{width:100%;margin-top:18px;min-height:52px;font-size:17px}
+.btn.danger{color:var(--red);border-color:transparent;background:none;padding:0}
+.btn.armed{background:var(--red);color:#fff;padding:0 14px}
+.btn.on{background:var(--red);color:#fff;border-color:var(--red)}
+.saved{font-size:12px;color:var(--grey);margin-left:auto;align-self:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--paper);border-radius:22px;min-height:40px;padding:0 14px;font-weight:600}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chips.big .chip{flex:1;min-height:52px;font-size:16px}
+.stars{display:flex;gap:4px}
+.stars button{border:0;background:none;font-size:30px;line-height:1;width:44px;height:44px;color:var(--line);padding:0}
+.stars button.on{color:#f0b400}
+.vh{border-top:1px solid var(--line);padding:12px 0}
+.vh .vt{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.vh .vt b{font-size:15px}
+.vh .vt span{color:var(--grey);font-size:13px}
+.vh p{margin:4px 0 0;font-size:15px}
+.vh img{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-top:8px;display:block}
+.vh .btn.danger{font-size:13px;min-height:32px;margin-top:4px}
+.panel{position:fixed;inset:0;z-index:700;background:var(--paper);overflow-y:auto;padding:calc(var(--st) + 72px) 16px calc(var(--sb) + 28px);display:none}
+.panel.open{display:block}
+.wrap{max-width:640px;margin:0 auto}
+.panel h2{font-size:34px;line-height:1.05;font-weight:800;font-stretch:112%;margin:8px 0 4px}
+.lede{color:var(--grey);margin:0 0 14px}
+.panel .chips{margin-bottom:14px}
+.card{display:grid;grid-template-columns:88px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line);cursor:pointer}
+.th{width:88px;height:88px;border-radius:12px;background:var(--muted);overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover}
+.card h3{margin:0;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;border-radius:8px;padding:1px 8px}
+.tag.shot{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}
+.tag.abandoned{background:var(--muted);color:var(--grey)}
+.tag.again{background:#fff3cc;color:#7a5a00}
+.sub{margin:2px 0 4px;color:var(--grey);font-size:13px}
+.int{margin:0;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.empty{color:var(--grey);padding:24px 0;border-top:1px solid var(--line)}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 16px}
+.stat div{background:var(--muted);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:26px;font-weight:800;font-stretch:112%;line-height:1.1}
+.stat span{font-size:13px;color:var(--grey)}
+.backup{margin-top:28px;padding-top:18px;border-top:3px solid var(--ink)}
+.backup h4{margin:0 0 4px;font-size:17px}
+.backup p{margin:0 0 12px;color:var(--grey);font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<header class="top">
+  <div class="brand">Scout</div>
+  <nav class="seg">
+    <button id="tMap" class="on">Map</button>
+    <button id="tOpen">To shoot <span class="badge" id="cOpen"></span></button>
+    <button id="tLog">Log</button>
+  </nav>
+</header>
+
+<div class="dock" id="dock">
+  <button class="round" id="place" aria-label="Place a pin by tapping the map" title="Place on map">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button class="drop" id="drop">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+    <span id="dropLbl">Drop pin here</span>
+  </button>
+  <button class="round" id="locate" aria-label="Show my location" title="My location">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  </button>
+</div>
+
+<!-- Pin details -->
+<section class="sheet" id="sheet" aria-label="Pin details">
+  <div class="grab"></div>
+  <div class="shead">
+    <input id="fTitle" placeholder="Name this spot" autocomplete="off" maxlength="120">
+    <button class="x" id="close" aria-label="Close">&times;</button>
+  </div>
+  <p class="meta" id="meta"></p>
+  <div class="outcome" id="outcome"></div>
+  <div class="ph" id="ph">
+    <img id="phImg" alt="Scouting photo of this spot">
+    <label for="fPhoto" class="phadd"><b>+</b>Add a scouting photo now or later</label>
+  </div>
+  <div class="phrow" id="phRow">
+    <label for="fPhoto" class="btn">Replace photo</label>
+    <button class="btn" id="phRm">Remove photo</button>
+  </div>
+  <input type="file" id="fPhoto" accept="image/*" hidden>
+  <label class="f" for="fIntent">Why this spot</label>
+  <textarea id="fIntent" placeholder="Subject, the shot you have in mind, what caught your eye"></textarea>
+  <label class="f" for="fAccess">Getting the shot</label>
+  <textarea id="fAccess" placeholder="Access, parking, footing for the tripod, gear to bring"></textarea>
+  <div class="sun" id="sun">
+    <div class="sh"><b>Light at this spot</b><input type="date" id="sunDate" aria-label="Date for light times"></div>
+    <dl id="sunList"></dl>
+  </div>
+  <div class="acts">
+    <button class="btn main" id="logVisit">Log a visit</button>
+    <button class="btn main" id="reopen">Put back on map</button>
+    <a class="btn" id="dir" target="_blank" rel="noopener">Directions</a>
+    <button class="btn" id="move">Move pin</button>
+    <span class="saved" id="saved"></span>
+  </div>
+  <p class="f" id="vHead">Visits</p>
+  <div id="visits"></div>
+  <div class="acts"><button class="btn danger" id="del">Delete pin</button></div>
+</section>
+
+<!-- Log a visit -->
+<section class="sheet" id="vsheet" aria-label="Log a visit">
+  <div class="grab"></div>
+  <div class="shead"><h3>Log a visit</h3><button class="x" id="vClose" aria-label="Close">&times;</button></div>
+  <p class="f">How did it go?</p>
+  <div class="chips big" id="vRes">
+    <button class="chip" data-v="shot">Shot it</button>
+    <button class="chip" data-v="again">Try again</button>
+    <button class="chip" data-v="abandoned">Abandon</button>
+  </div>
+  <div id="vShot" hidden>
+    <p class="f">How good was the result?</p>
+    <div class="stars" id="vStars"></div>
+    <p class="f">Best frame (optional)</p>
+    <div class="ph small" id="vPh">
+      <img id="vPhImg" alt="Best frame from this visit">
+      <label for="vPhoto" class="phadd"><b>+</b>Add your best frame</label>
+    </div>
+    <input type="file" id="vPhoto" accept="image/*" hidden>
+  </div>
+  <div id="vWhy" hidden>
+    <p class="f" id="vWhyLbl">What got in the way?</p>
+    <div class="chips" id="vReasons"></div>
+  </div>
+  <label class="f" for="vDate">Date</label>
+  <input type="date" id="vDate">
+  <label class="f" for="vGood">What worked</label>
+  <textarea id="vGood" placeholder="Light, timing, composition, settings worth repeating"></textarea>
+  <label class="f" for="vBad">What didn't</label>
+  <textarea id="vBad" placeholder="What you'd change, skip, or bring next time"></textarea>
+  <button class="btn main wide" id="vSave">Save visit</button>
+</section>
+
+<!-- To shoot -->
+<section class="panel" id="pOpen">
+  <div class="wrap">
+    <h2>To shoot</h2>
+    <p class="lede" id="openLede"></p>
+    <div class="chips" id="sortChips">
+      <button class="chip" data-s="newest">Newest</button>
+      <button class="chip" data-s="oldest">Oldest</button>
+      <button class="chip" data-s="nearest">Nearest</button>
+    </div>
+    <div id="openList"></div>
+  </div>
+</section>
+
+<!-- Log -->
+<section class="panel" id="pLog">
+  <div class="wrap">
+    <h2>Log</h2>
+    <p class="lede" id="logLede"></p>
+    <div class="stat" id="stats"></div>
+    <div class="chips" id="logChips">
+      <button class="chip" data-f="all">All</button>
+      <button class="chip" data-f="shot">Shot</button>
+      <button class="chip" data-f="abandoned">Abandoned</button>
+    </div>
+    <div id="logList"></div>
+    <div class="backup">
+      <h4>Backup</h4>
+      <p>Your pins, notes and photos live only on this phone, in this browser. Save a backup file every so often, and before you ever clear Safari data.</p>
+      <div class="acts" style="margin-top:0">
+        <button class="btn main" id="exp">Save backup</button>
+        <label class="btn" for="imp">Restore backup</label>
+        <input type="file" id="imp" accept="application/json,.json" hidden>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* SunCalc 1.9.0 (c) 2014 Vladimir Agafonkin, BSD-2-Clause, https://github.com/mourner/suncalc */
+/*
+ (c) 2011-2015, Vladimir Agafonkin
+ SunCalc is a JavaScript library for calculating sun/moon position and light phases.
+ https://github.com/mourner/suncalc
+*/
+
+(function () { 'use strict';
+
+// shortcuts for easier to read formulas
+
+var PI   = Math.PI,
+    sin  = Math.sin,
+    cos  = Math.cos,
+    tan  = Math.tan,
+    asin = Math.asin,
+    atan = Math.atan2,
+    acos = Math.acos,
+    rad  = PI / 180;
+
+// sun calculations are based on http://aa.quae.nl/en/reken/zonpositie.html formulas
+
+
+// date/time constants and conversions
+
+var dayMs = 1000 * 60 * 60 * 24,
+    J1970 = 2440588,
+    J2000 = 2451545;
+
+function toJulian(date) { return date.valueOf() / dayMs - 0.5 + J1970; }
+function fromJulian(j)  { return new Date((j + 0.5 - J1970) * dayMs); }
+function toDays(date)   { return toJulian(date) - J2000; }
+
+
+// general calculations for position
+
+var e = rad * 23.4397; // obliquity of the Earth
+
+function rightAscension(l, b) { return atan(sin(l) * cos(e) - tan(b) * sin(e), cos(l)); }
+function declination(l, b)    { return asin(sin(b) * cos(e) + cos(b) * sin(e) * sin(l)); }
+
+function azimuth(H, phi, dec)  { return atan(sin(H), cos(H) * sin(phi) - tan(dec) * cos(phi)); }
+function altitude(H, phi, dec) { return asin(sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(H)); }
+
+function siderealTime(d, lw) { return rad * (280.16 + 360.9856235 * d) - lw; }
+
+function astroRefraction(h) {
+    if (h < 0) // the following formula works for positive altitudes only.
+        h = 0; // if h = -0.08901179 a div/0 would occur.
+
+    // formula 16.4 of "Astronomical Algorithms" 2nd edition by Jean Meeus (Willmann-Bell, Richmond) 1998.
+    // 1.02 / tan(h + 10.26 / (h + 5.10)) h in degrees, result in arc minutes -> converted to rad:
+    return 0.0002967 / Math.tan(h + 0.00312536 / (h + 0.08901179));
+}
+
+// general sun calculations
+
+function solarMeanAnomaly(d) { return rad * (357.5291 + 0.98560028 * d); }
+
+function eclipticLongitude(M) {
+
+    var C = rad * (1.9148 * sin(M) + 0.02 * sin(2 * M) + 0.0003 * sin(3 * M)), // equation of center
+        P = rad * 102.9372; // perihelion of the Earth
+
+    return M + C + P + PI;
+}
+
+function sunCoords(d) {
+
+    var M = solarMeanAnomaly(d),
+        L = eclipticLongitude(M);
+
+    return {
+        dec: declination(L, 0),
+        ra: rightAscension(L, 0)
+    };
+}
+
+
+var SunCalc = {};
+
+
+// calculates sun position for a given date and latitude/longitude
+
+SunCalc.getPosition = function (date, lat, lng) {
+
+    var lw  = rad * -lng,
+        phi = rad * lat,
+        d   = toDays(date),
+
+        c  = sunCoords(d),
+        H  = siderealTime(d, lw) - c.ra;
+
+    return {
+        azimuth: azimuth(H, phi, c.dec),
+        altitude: altitude(H, phi, c.dec)
+    };
+};
+
+
+// sun times configuration (angle, morning name, evening name)
+
+var times = SunCalc.times = [
+    [-0.833, 'sunrise',       'sunset'      ],
+    [  -0.3, 'sunriseEnd',    'sunsetStart' ],
+    [    -6, 'dawn',          'dusk'        ],
+    [   -12, 'nauticalDawn',  'nauticalDusk'],
+    [   -18, 'nightEnd',      'night'       ],
+    [     6, 'goldenHourEnd', 'goldenHour'  ]
+];
+
+// adds a custom time to the times config
+
+SunCalc.addTime = function (angle, riseName, setName) {
+    times.push([angle, riseName, setName]);
+};
+
+
+// calculations for sun times
+
+var J0 = 0.0009;
+
+function julianCycle(d, lw) { return Math.round(d - J0 - lw / (2 * PI)); }
+
+function approxTransit(Ht, lw, n) { return J0 + (Ht + lw) / (2 * PI) + n; }
+function solarTransitJ(ds, M, L)  { return J2000 + ds + 0.0053 * sin(M) - 0.0069 * sin(2 * L); }
+
+function hourAngle(h, phi, d) { return acos((sin(h) - sin(phi) * sin(d)) / (cos(phi) * cos(d))); }
+function observerAngle(height) { return -2.076 * Math.sqrt(height) / 60; }
+
+// returns set time for the given sun altitude
+function getSetJ(h, lw, phi, dec, n, M, L) {
+
+    var w = hourAngle(h, phi, dec),
+        a = approxTransit(w, lw, n);
+    return solarTransitJ(a, M, L);
+}
+
+
+// calculates sun times for a given date, latitude/longitude, and, optionally,
+// the observer height (in meters) relative to the horizon
+
+SunCalc.getTimes = function (date, lat, lng, height) {
+
+    height = height || 0;
+
+    var lw = rad * -lng,
+        phi = rad * lat,
+
+        dh = observerAngle(height),
+
+        d = toDays(date),
+        n = julianCycle(d, lw),
+        ds = approxTransit(0, lw, n),
+
+        M = solarMeanAnomaly(ds),
+        L = eclipticLongitude(M),
+        dec = declination(L, 0),
+
+        Jnoon = solarTransitJ(ds, M, L),
+
+        i, len, time, h0, Jset, Jrise;
+
+
+    var result = {
+        solarNoon: fromJulian(Jnoon),
+        nadir: fromJulian(Jnoon - 0.5)
+    };
+
+    for (i = 0, len = times.length; i < len; i += 1) {
+        time = times[i];
+        h0 = (time[0] + dh) * rad;
+
+        Jset = getSetJ(h0, lw, phi, dec, n, M, L);
+        Jrise = Jnoon - (Jset - Jnoon);
+
+        result[time[1]] = fromJulian(Jrise);
+        result[time[2]] = fromJulian(Jset);
+    }
+
+    return result;
+};
+
+
+// moon calculations, based on http://aa.quae.nl/en/reken/hemelpositie.html formulas
+
+function moonCoords(d) { // geocentric ecliptic coordinates of the moon
+
+    var L = rad * (218.316 + 13.176396 * d), // ecliptic longitude
+        M = rad * (134.963 + 13.064993 * d), // mean anomaly
+        F = rad * (93.272 + 13.229350 * d),  // mean distance
+
+        l  = L + rad * 6.289 * sin(M), // longitude
+        b  = rad * 5.128 * sin(F),     // latitude
+        dt = 385001 - 20905 * cos(M);  // distance to the moon in km
+
+    return {
+        ra: rightAscension(l, b),
+        dec: declination(l, b),
+        dist: dt
+    };
+}
+
+SunCalc.getMoonPosition = function (date, lat, lng) {
+
+    var lw  = rad * -lng,
+        phi = rad * lat,
+        d   = toDays(date),
+
+        c = moonCoords(d),
+        H = siderealTime(d, lw) - c.ra,
+        h = altitude(H, phi, c.dec),
+        // formula 14.1 of "Astronomical Algorithms" 2nd edition by Jean Meeus (Willmann-Bell, Richmond) 1998.
+        pa = atan(sin(H), tan(phi) * cos(c.dec) - sin(c.dec) * cos(H));
+
+    h = h + astroRefraction(h); // altitude correction for refraction
+
+    return {
+        azimuth: azimuth(H, phi, c.dec),
+        altitude: h,
+        distance: c.dist,
+        parallacticAngle: pa
+    };
+};
+
+
+// calculations for illumination parameters of the moon,
+// based on http://idlastro.gsfc.nasa.gov/ftp/pro/astro/mphase.pro formulas and
+// Chapter 48 of "Astronomical Algorithms" 2nd edition by Jean Meeus (Willmann-Bell, Richmond) 1998.
+
+SunCalc.getMoonIllumination = function (date) {
+
+    var d = toDays(date || new Date()),
+        s = sunCoords(d),
+        m = moonCoords(d),
+
+        sdist = 149598000, // distance from Earth to Sun in km
+
+        phi = acos(sin(s.dec) * sin(m.dec) + cos(s.dec) * cos(m.dec) * cos(s.ra - m.ra)),
+        inc = atan(sdist * sin(phi), m.dist - sdist * cos(phi)),
+        angle = atan(cos(s.dec) * sin(s.ra - m.ra), sin(s.dec) * cos(m.dec) -
+                cos(s.dec) * sin(m.dec) * cos(s.ra - m.ra));
+
+    return {
+        fraction: (1 + cos(inc)) / 2,
+        phase: 0.5 + 0.5 * inc * (angle < 0 ? -1 : 1) / Math.PI,
+        angle: angle
+    };
+};
+
+
+function hoursLater(date, h) {
+    return new Date(date.valueOf() + h * dayMs / 24);
+}
+
+// calculations for moon rise/set times are based on http://www.stargazing.net/kepler/moonrise.html article
+
+SunCalc.getMoonTimes = function (date, lat, lng, inUTC) {
+    var t = new Date(date);
+    if (inUTC) t.setUTCHours(0, 0, 0, 0);
+    else t.setHours(0, 0, 0, 0);
+
+    var hc = 0.133 * rad,
+        h0 = SunCalc.getMoonPosition(t, lat, lng).altitude - hc,
+        h1, h2, rise, set, a, b, xe, ye, d, roots, x1, x2, dx;
+
+    // go in 2-hour chunks, each time seeing if a 3-point quadratic curve crosses zero (which means rise or set)
+    for (var i = 1; i <= 24; i += 2) {
+        h1 = SunCalc.getMoonPosition(hoursLater(t, i), lat, lng).altitude - hc;
+        h2 = SunCalc.getMoonPosition(hoursLater(t, i + 1), lat, lng).altitude - hc;
+
+        a = (h0 + h2) / 2 - h1;
+        b = (h2 - h0) / 2;
+        xe = -b / (2 * a);
+        ye = (a * xe + b) * xe + h1;
+        d = b * b - 4 * a * h1;
+        roots = 0;
+
+        if (d >= 0) {
+            dx = Math.sqrt(d) / (Math.abs(a) * 2);
+            x1 = xe - dx;
+            x2 = xe + dx;
+            if (Math.abs(x1) <= 1) roots++;
+            if (Math.abs(x2) <= 1) roots++;
+            if (x1 < -1) x1 = x2;
+        }
+
+        if (roots === 1) {
+            if (h0 < 0) rise = i + x1;
+            else set = i + x1;
+
+        } else if (roots === 2) {
+            rise = i + (ye < 0 ? x2 : x1);
+            set = i + (ye < 0 ? x1 : x2);
+        }
+
+        if (rise && set) break;
+
+        h0 = h2;
+    }
+
+    var result = {};
+
+    if (rise) result.rise = hoursLater(t, rise);
+    if (set) result.set = hoursLater(t, set);
+
+    if (!rise && !set) result[ye > 0 ? 'alwaysUp' : 'alwaysDown'] = true;
+
+    return result;
+};
+
+
+// export as Node module / AMD module / browser variable
+if (typeof exports === 'object' && typeof module !== 'undefined') module.exports = SunCalc;
+else if (typeof define === 'function' && define.amd) define(SunCalc);
+else window.SunCalc = SunCalc;
+
+}());
+
+</script>
+<script>
+if (typeof L === 'undefined') {
+  document.getElementById('map').innerHTML = '<div style="padding:120px 24px;max-width:420px;margin:0 auto;text-align:center;font-weight:600">The map could not load.<br><span style="font-weight:400;color:#555">Scout has to be opened from its own web address (like your GitHub Pages link) with an internet connection. File previews will not run it.</span></div>';
+} else {
+const $ = s => document.querySelector(s);
+const ls = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}} };
+const REASONS = ['Weather or light', 'Access or permission', 'Crowds or traffic', 'Not as good in person', 'Construction or changed', 'Out of time', 'Other'];
+const RES_LABEL = { shot: 'Shot it', again: 'Try again', abandoned: 'Abandoned' };
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg, ms = 2600){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); if (ms) toastT = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+/* ---------- storage ---------- */
+let idb = null;
+function openDB(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('scout', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('pins', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+function req(mode, fn){
+  return new Promise((res, rej) => {
+    if (!idb) { res(null); return; }
+    const r = fn(idb.transaction('pins', mode).objectStore('pins'));
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+const dbAll = () => req('readonly', s => s.getAll());
+const dbPut = p => req('readwrite', s => s.put(p));
+const dbDel = id => req('readwrite', s => s.delete(id));
+
+/* ---------- helpers ---------- */
+let pins = [], cur = null, placing = false, me = null, meDot = null, meRing = null, tab = 'map';
+let sortMode = ls.get('scout-sort') || 'newest', logFilter = 'all';
+const markers = new Map(), urlCache = new WeakMap();
+const get = id => pins.find(p => p.id === id);
+const isOpen = p => !p.outcome;
+const url = b => { if (!b) return ''; let u = urlCache.get(b); if (!u) { u = URL.createObjectURL(b); urlCache.set(b, u); } return u; };
+const fmtDate = t => t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const fmtTime = d => (d instanceof Date && !isNaN(d)) ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'n/a';
+const ago = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 60 ? d + ' days ago' : Math.round(d / 30) + ' months ago'; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const dateFromStr = s => s ? new Date(s + 'T12:00').getTime() : Date.now();
+function miles(a, b){
+  const R = 3958.8, r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const fmtMi = m => m < 0.1 ? Math.round(m * 5280) + ' ft' : m < 10 ? m.toFixed(1) + ' mi' : Math.round(m) + ' mi';
+const lastVisit = p => p.visits.length ? p.visits[p.visits.length - 1] : null;
+const bestPhoto = p => { for (let i = p.visits.length - 1; i >= 0; i--) if (p.visits[i].photo) return p.visits[i].photo; return p.photo; };
+const starStr = n => n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '';
+let armT;
+function arm(btn, label, armedLabel, action){
+  btn.onclick = () => {
+    if (!btn.classList.contains('armed')) { btn.classList.add('armed'); btn.textContent = armedLabel; clearTimeout(armT); armT = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = label; }, 3500); return; }
+    clearTimeout(armT); action();
+  };
+}
+
+/* ---------- map ---------- */
+let view = null; try { view = JSON.parse(ls.get('scout-view')); } catch (e) {}
+const map = L.map('map', { zoomControl: false }).setView(view ? [view.lat, view.lng] : [33.749, -84.388], view ? view.z : 11);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+map.on('moveend', () => { const c = map.getCenter(); ls.set('scout-view', JSON.stringify({ lat: c.lat, lng: c.lng, z: map.getZoom() })); });
+
+function icon(p){
+  const u = url(p.photo), lv = lastVisit(p);
+  const cls = 'pinwrap' + (p.id === cur ? ' sel' : '') + (lv && lv.result === 'again' ? ' retry' : '');
+  return L.divIcon({ className: cls, html: '<div class="pin">' + (u ? '<img src="' + u + '" alt="">' : '') + '</div>', iconSize: [34, 34], iconAnchor: [17, 41] });
+}
+function renderMarkers(){
+  const live = new Set();
+  for (const p of pins) {
+    if (!isOpen(p)) continue;
+    live.add(p.id);
+    let m = markers.get(p.id);
+    if (!m) {
+      const id = p.id;
+      m = L.marker([p.lat, p.lng], { icon: icon(p), keyboard: false }).addTo(map);
+      m.on('click', () => openSheet(id));
+      m.on('dragend', async () => { const q = get(id); if (!q) return; const ll = m.getLatLng(); q.lat = ll.lat; q.lng = ll.lng; await save(q); fillMeta(q); renderSun(); toast('Pin moved'); });
+      markers.set(id, m);
+    } else { m.setLatLng([p.lat, p.lng]); m.setIcon(icon(p)); }
+  }
+  for (const [id, m] of markers) if (!live.has(id)) { map.removeLayer(m); markers.delete(id); }
+  $('#cOpen').textContent = pins.filter(isOpen).length || '';
+}
+async function save(p){ await dbPut(p); renderMarkers(); }
+
+function showMe(c){
+  me = { lat: c.latitude, lng: c.longitude };
+  if (meDot) { meDot.setLatLng([me.lat, me.lng]); meRing.setLatLng([me.lat, me.lng]).setRadius(c.accuracy || 0); return; }
+  meRing = L.circle([me.lat, me.lng], { radius: c.accuracy || 0, color: '#2a7de1', weight: 1, fillOpacity: .12, interactive: false }).addTo(map);
+  meDot = L.circleMarker([me.lat, me.lng], { radius: 7, color: '#fff', weight: 3, fillColor: '#2a7de1', fillOpacity: 1, interactive: false }).addTo(map);
+}
+function locate(onFix, onFail){
+  if (!navigator.geolocation) { toast('Location is not available here. Use the + button to place a pin.'); onFail && onFail(); return; }
+  navigator.geolocation.getCurrentPosition(pos => { showMe(pos.coords); onFix(pos.coords); }, err => {
+    onFail && onFail();
+    toast(err.code === 1 ? 'Location is blocked. Allow it for this site in Settings, or use + to place a pin.' : 'No GPS fix yet. Try again, or use + to place it by hand.', 4200);
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+}
+
+/* ---------- creating pins ---------- */
+async function create(lat, lng, acc){
+  const p = { id: uid(), lat, lng, acc: acc || null, created: Date.now(), title: '', intent: '', access: '', photo: null, visits: [], outcome: null, closedAt: null };
+  pins.push(p); await save(p); return p;
+}
+function resetDrop(){ $('#drop').disabled = false; $('#dropLbl').textContent = 'Drop pin here'; }
+$('#drop').onclick = () => {
+  $('#drop').disabled = true; $('#dropLbl').textContent = 'Locating…';
+  locate(async c => {
+    resetDrop();
+    const p = await create(c.latitude, c.longitude, c.accuracy);
+    map.setView([c.latitude, c.longitude], Math.max(map.getZoom(), 16));
+    openSheet(p.id); toast('Pin dropped');
+  }, resetDrop);
+};
+$('#locate').onclick = () => locate(c => map.setView([c.latitude, c.longitude], Math.max(map.getZoom(), 15)));
+$('#place').onclick = () => {
+  placing = !placing; $('#place').classList.toggle('on', placing);
+  if (placing) { closeSheet(); toast('Tap the map where the spot is', 0); } else $('#toast').classList.remove('show');
+};
+map.on('click', async e => {
+  if (placing) {
+    placing = false; $('#place').classList.remove('on');
+    const p = await create(e.latlng.lat, e.latlng.lng, null);
+    openSheet(p.id); toast('Pin placed');
+  } else if (cur) closeSheet();
+});
+
+/* ---------- pin sheet ---------- */
+function fillMeta(p){
+  const acc = p.acc ? ' · within ' + Math.round(p.acc * 3.281) + ' ft' : '';
+  $('#meta').textContent = 'Pinned ' + fmtDate(p.created) + ' · ' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + acc;
+  $('#dir').href = 'https://maps.apple.com/?daddr=' + p.lat.toFixed(6) + ',' + p.lng.toFixed(6);
+  const o = $('#outcome'); o.className = 'outcome' + (p.outcome ? ' ' + p.outcome : '');
+  if (p.outcome) { const lv = lastVisit(p); o.textContent = (p.outcome === 'shot' ? 'Shot ' : 'Abandoned ') + fmtDate(p.closedAt) + (lv && lv.reason && p.outcome === 'abandoned' ? ' · ' + lv.reason : '') + (lv && lv.rating && p.outcome === 'shot' ? ' · ' + starStr(lv.rating) : ''); }
+}
+function renderPhoto(p){
+  const u = url(p.photo);
+  $('#ph').classList.toggle('has', !!u); $('#ph').classList.remove('fit');
+  $('#phRow').classList.toggle('show', !!u);
+  if (u) $('#phImg').src = u; else $('#phImg').removeAttribute('src');
+}
+function renderSun(){
+  const p = get(cur), box = $('#sun');
+  if (!p || typeof SunCalc === 'undefined') { box.hidden = true; return; }
+  box.hidden = false;
+  const t = SunCalc.getTimes(new Date(dateFromStr($('#sunDate').value)), p.lat, p.lng);
+  const rows = [
+    ['Blue hour (morning)', fmtTime(t.dawn) + ' to ' + fmtTime(t.sunrise)],
+    ['Golden hour (morning)', fmtTime(t.sunrise) + ' to ' + fmtTime(t.goldenHourEnd)],
+    ['Golden hour (evening)', fmtTime(t.goldenHour) + ' to ' + fmtTime(t.sunset)],
+    ['Blue hour (evening)', fmtTime(t.sunset) + ' to ' + fmtTime(t.dusk)]
+  ];
+  const dl = $('#sunList'); dl.innerHTML = '';
+  for (const [k, v] of rows) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
+}
+$('#sunDate').onchange = renderSun;
+
+function renderVisits(p){
+  const box = $('#visits'); box.innerHTML = '';
+  $('#vHead').hidden = !p.visits.length;
+  [...p.visits].reverse().forEach(v => {
+    const el = document.createElement('div'); el.className = 'vh';
+    el.innerHTML = '<div class="vt"><b></b><span></span></div>';
+    el.querySelector('b').textContent = RES_LABEL[v.result] || 'Visit';
+    el.querySelector('span').textContent = fmtDate(v.date) + (v.rating ? ' · ' + starStr(v.rating) : '') + (v.reason ? ' · ' + v.reason : '');
+    if (v.good) { const q = document.createElement('p'); q.textContent = 'Worked: ' + v.good; el.append(q); }
+    if (v.bad) { const q = document.createElement('p'); q.textContent = 'Didn’t: ' + v.bad; el.append(q); }
+    if (v.photo) { const im = document.createElement('img'); im.src = url(v.photo); im.alt = 'Best frame'; el.append(im); }
+    const rm = document.createElement('button'); rm.className = 'btn danger'; rm.textContent = 'Remove visit';
+    arm(rm, 'Remove visit', 'Tap again to remove', async () => {
+      p.visits = p.visits.filter(x => x.id !== v.id);
+      const lv = lastVisit(p);
+      if (p.outcome && (!lv || lv.result === 'again')) { p.outcome = null; p.closedAt = null; }
+      await save(p); openSheet(p.id); refreshPages();
+    });
+    el.append(rm); box.append(el);
+  });
+}
+
+function openSheet(id){
+  const p = get(id); if (!p) return;
+  stopMove(); flush(); cur = id;
+  $('#fTitle').value = p.title; $('#fIntent').value = p.intent; $('#fAccess').value = p.access;
+  $('#sunDate').value = todayStr();
+  fillMeta(p); renderPhoto(p); renderSun(); renderVisits(p);
+  $('#saved').textContent = ''; resetDel();
+  const open = isOpen(p);
+  $('#logVisit').hidden = !open; $('#move').hidden = !open; $('#reopen').hidden = open;
+  $('#sheet').classList.add('open'); $('#sheet').scrollTop = 0;
+  renderMarkers();
+}
+function closeSheet(){
+  stopMove(); flush(); closeVisit();
+  if (!cur) return;
+  cur = null; $('#sheet').classList.remove('open');
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  renderMarkers();
+}
+$('#close').onclick = closeSheet;
+
+let saveT = null;
+function flush(){
+  if (!saveT) return; clearTimeout(saveT); saveT = null;
+  const p = get(cur); if (!p) return;
+  p.title = $('#fTitle').value; p.intent = $('#fIntent').value; p.access = $('#fAccess').value;
+  save(p).then(() => { $('#saved').textContent = 'Saved'; refreshPages(); });
+}
+for (const s of ['#fTitle', '#fIntent', '#fAccess']) $(s).addEventListener('input', () => { $('#saved').textContent = ''; clearTimeout(saveT); saveT = setTimeout(flush, 500); });
+
+function compress(file){
+  return new Promise(res => {
+    const u = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      c.toBlob(b => res(b || file), 'image/jpeg', .82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); res(file); };
+    img.src = u;
+  });
+}
+$('#fPhoto').onchange = async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  const p = get(cur); if (!f || !p) return;
+  toast('Adding photo…'); p.photo = await compress(f); await save(p); renderPhoto(p); refreshPages(); toast('Photo added');
+};
+$('#phRm').onclick = async () => { const p = get(cur); if (!p) return; p.photo = null; await save(p); renderPhoto(p); refreshPages(); };
+$('#phImg').onclick = () => $('#ph').classList.toggle('fit');
+
+function stopMove(){ const m = markers.get(cur); if (m && m.dragging) m.dragging.disable(); $('#move').classList.remove('on'); $('#move').textContent = 'Move pin'; }
+$('#move').onclick = () => {
+  const m = markers.get(cur); if (!m) return;
+  if (m.dragging.enabled()) { stopMove(); return; }
+  m.dragging.enable(); $('#move').classList.add('on'); $('#move').textContent = 'Done moving'; toast('Drag the pin to the exact spot');
+};
+$('#reopen').onclick = async () => {
+  const p = get(cur); if (!p) return;
+  p.outcome = null; p.closedAt = null; await save(p);
+  closeSheet(); showTab('map'); map.setView([p.lat, p.lng], Math.max(map.getZoom(), 15)); toast('Back on the map');
+};
+function resetDel(){ const b = $('#del'); b.classList.remove('armed'); b.textContent = 'Delete pin'; }
+arm($('#del'), 'Delete pin', 'Tap again to delete for good', async () => {
+  const id = cur; clearTimeout(saveT); saveT = null;
+  await dbDel(id); pins = pins.filter(p => p.id !== id);
+  closeSheet(); renderMarkers(); refreshPages(); toast('Pin deleted');
+});
+
+/* ---------- log a visit ---------- */
+let vd = null;
+$('#vStars').innerHTML = [1, 2, 3, 4, 5].map(n => '<button data-n="' + n + '" aria-label="' + n + ' stars">★</button>').join('');
+$('#vReasons').innerHTML = REASONS.map(r => '<button class="chip" data-r="' + r + '">' + r + '</button>').join('');
+function paintVisit(){
+  for (const b of document.querySelectorAll('#vRes .chip')) b.classList.toggle('on', b.dataset.v === vd.result);
+  for (const b of document.querySelectorAll('#vStars button')) b.classList.toggle('on', +b.dataset.n <= vd.rating);
+  for (const b of document.querySelectorAll('#vReasons .chip')) b.classList.toggle('on', b.dataset.r === vd.reason);
+  $('#vShot').hidden = vd.result !== 'shot';
+  $('#vWhy').hidden = !(vd.result === 'again' || vd.result === 'abandoned');
+  $('#vWhyLbl').textContent = vd.result === 'again' ? 'Why come back?' : 'What got in the way?';
+  const u = url(vd.photo); $('#vPh').classList.toggle('has', !!u);
+  if (u) $('#vPhImg').src = u; else $('#vPhImg').removeAttribute('src');
+}
+$('#logVisit').onclick = () => {
+  flush();
+  vd = { result: null, rating: 0, reason: null, photo: null };
+  $('#vDate').value = todayStr(); $('#vGood').value = ''; $('#vBad').value = '';
+  paintVisit(); $('#vsheet').classList.add('open'); $('#vsheet').scrollTop = 0;
+};
+function closeVisit(){ $('#vsheet').classList.remove('open'); }
+$('#vClose').onclick = closeVisit;
+$('#vRes').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; vd.result = b.dataset.v; if (vd.result === 'shot') vd.reason = null; paintVisit(); };
+$('#vStars').onclick = e => { const b = e.target.closest('button'); if (!b) return; vd.rating = +b.dataset.n === vd.rating ? 0 : +b.dataset.n; paintVisit(); };
+$('#vReasons').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; vd.reason = vd.reason === b.dataset.r ? null : b.dataset.r; paintVisit(); };
+$('#vPhoto').onchange = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; vd.photo = await compress(f); paintVisit(); };
+$('#vSave').onclick = async () => {
+  const p = get(cur); if (!p) return;
+  if (!vd.result) { toast('Pick how it went first'); return; }
+  const v = { id: uid(), date: dateFromStr($('#vDate').value), result: vd.result, rating: vd.result === 'shot' ? vd.rating : 0,
+    reason: vd.result === 'shot' ? null : vd.reason, good: $('#vGood').value.trim(), bad: $('#vBad').value.trim(), photo: vd.result === 'shot' ? vd.photo : null };
+  p.visits.push(v); p.visits.sort((a, b) => a.date - b.date);
+  if (v.result !== 'again') { p.outcome = v.result; p.closedAt = v.date; }
+  await save(p); closeVisit(); refreshPages();
+  if (v.result === 'again') { openSheet(p.id); toast('Visit logged. The pin stays on the map.'); }
+  else { closeSheet(); toast(v.result === 'shot' ? 'Shot. Moved to your log.' : 'Abandoned. Moved to your log.'); }
+};
+
+/* ---------- pages ---------- */
+function card(p, mode){
+  const el = document.createElement('article'); el.className = 'card';
+  const u = url(mode === 'log' ? bestPhoto(p) : p.photo), lv = lastVisit(p);
+  el.innerHTML = '<div class="th">' + (u ? '<img src="' + u + '" alt="">' : '') + '</div><div><h3><span class="nm"></span></h3><p class="sub"></p><p class="int"></p></div>';
+  el.querySelector('.nm').textContent = p.title || 'Untitled spot';
+  const h = el.querySelector('h3'), tagOf = r => { const t = document.createElement('span'); t.className = 'tag ' + r; t.textContent = RES_LABEL[r]; return t; };
+  const sub = [];
+  if (mode === 'log') {
+    h.append(tagOf(p.outcome));
+    sub.push(fmtDate(p.closedAt), p.visits.length + (p.visits.length === 1 ? ' visit' : ' visits'));
+    if (lv && lv.rating) sub.push(starStr(lv.rating));
+    if (lv && lv.reason && p.outcome === 'abandoned') sub.push(lv.reason);
+    el.querySelector('.int').textContent = lv ? (lv.good ? 'Worked: ' + lv.good : '') + (lv.good && lv.bad ? '  ' : '') + (lv.bad ? 'Didn’t: ' + lv.bad : '') : '';
+    el.onclick = () => openSheet(p.id);
+  } else {
+    if (lv && lv.result === 'again') h.append(tagOf('again'));
+    sub.push('Pinned ' + ago(p.created));
+    if (me) sub.push(fmtMi(miles(me, p)));
+    if (p.visits.length) sub.push(p.visits.length + (p.visits.length === 1 ? ' visit' : ' visits'));
+    el.querySelector('.int').textContent = p.intent;
+    el.onclick = () => { showTab('map'); map.setView([p.lat, p.lng], Math.max(map.getZoom(), 15)); openSheet(p.id); };
+  }
+  el.querySelector('.sub').textContent = sub.join(' · ');
+  return el;
+}
+function renderOpen(){
+  for (const b of document.querySelectorAll('#sortChips .chip')) b.classList.toggle('on', b.dataset.s === sortMode);
+  let list = pins.filter(isOpen);
+  if (sortMode === 'nearest' && me) list.sort((a, b) => miles(me, a) - miles(me, b));
+  else if (sortMode === 'oldest') list.sort((a, b) => a.created - b.created);
+  else list.sort((a, b) => b.created - a.created);
+  const old = list.length ? Math.min(...list.map(p => p.created)) : 0;
+  const retry = list.filter(p => { const lv = lastVisit(p); return lv && lv.result === 'again'; }).length;
+  $('#openLede').textContent = list.length ? list.length + ' open ' + (list.length === 1 ? 'spot' : 'spots') + ' · oldest pinned ' + ago(old) + (retry ? ' · ' + retry + ' waiting on a retry' : '') : '';
+  const box = $('#openList'); box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<p class="empty">No open spots. Next time something catches your eye, tap Drop pin here.</p>'; return; }
+  for (const p of list) box.append(card(p, 'open'));
+}
+function renderLog(){
+  for (const b of document.querySelectorAll('#logChips .chip')) b.classList.toggle('on', b.dataset.f === logFilter);
+  const closed = pins.filter(p => p.outcome).sort((a, b) => b.closedAt - a.closedAt);
+  const shot = closed.filter(p => p.outcome === 'shot').length, ab = closed.length - shot;
+  const st = $('#stats'); st.innerHTML = '';
+  for (const [n, l] of [[shot, 'shot'], [ab, 'abandoned'], [closed.length ? Math.round(100 * shot / closed.length) + '%' : 'n/a', 'hit rate']]) {
+    const d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = n; s.textContent = l; d.append(b, s); st.append(d);
+  }
+  const counts = {};
+  for (const p of pins) for (const v of p.visits) if (v.reason) counts[v.reason] = (counts[v.reason] || 0) + 1;
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  $('#logLede').textContent = top ? 'Most common snag: ' + top[0] + ' (' + top[1] + ')' : 'Every spot you shoot or give up on lands here, with your notes.';
+  const list = closed.filter(p => logFilter === 'all' || p.outcome === logFilter);
+  const box = $('#logList'); box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<p class="empty">Nothing here yet. Open a pin and tap Log a visit after you go back.</p>'; return; }
+  for (const p of list) box.append(card(p, 'log'));
+}
+function refreshPages(){ if (tab === 'open') renderOpen(); if (tab === 'log') renderLog(); }
+$('#sortChips').onclick = e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  sortMode = b.dataset.s; ls.set('scout-sort', sortMode);
+  if (sortMode === 'nearest' && !me) { toast('Finding you…'); locate(() => renderOpen()); }
+  renderOpen();
+};
+$('#logChips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; logFilter = b.dataset.f; renderLog(); };
+function showTab(t){
+  tab = t;
+  $('#tMap').classList.toggle('on', t === 'map'); $('#tOpen').classList.toggle('on', t === 'open'); $('#tLog').classList.toggle('on', t === 'log');
+  $('#pOpen').classList.toggle('open', t === 'open'); $('#pLog').classList.toggle('open', t === 'log');
+  $('#dock').style.display = t === 'map' ? '' : 'none';
+  if (t !== 'map') closeSheet();
+  if (t === 'open') { if (sortMode === 'nearest' && !me) locate(() => renderOpen()); renderOpen(); }
+  if (t === 'log') renderLog();
+}
+$('#tMap').onclick = () => showTab('map');
+$('#tOpen').onclick = () => showTab('open');
+$('#tLog').onclick = () => showTab('log');
+
+/* ---------- backup ---------- */
+const blobToData = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+const dataToBlob = async s => (typeof s === 'string' && s.startsWith('data:image/')) ? (await fetch(s)).blob() : null;
+$('#exp').onclick = async () => {
+  toast('Preparing backup…');
+  const out = [];
+  for (const p of pins) {
+    const visits = [];
+    for (const v of p.visits) visits.push(Object.assign({}, v, { photo: v.photo ? await blobToData(v.photo) : null }));
+    out.push(Object.assign({}, p, { photo: p.photo ? await blobToData(p.photo) : null, visits }));
+  }
+  const name = 'scout-backup-' + todayStr() + '.json';
+  const blob = new Blob([JSON.stringify({ app: 'scout', v: 2, exported: Date.now(), pins: out })], { type: 'application/json' });
+  const file = new File([blob], name, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Scout backup' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+};
+const str = (x, n) => String(x || '').slice(0, n);
+async function clean(r){
+  const lat = Number(r.lat), lng = Number(r.lng);
+  if (!isFinite(lat) || !isFinite(lng) || typeof r.id !== 'string') return null;
+  const p = { id: r.id.slice(0, 40), lat, lng, acc: Number(r.acc) || null, created: Number(r.created) || Date.now(),
+    title: str(r.title, 120), intent: str(r.intent, 5000), access: str(r.access, 5000), photo: await dataToBlob(r.photo), visits: [],
+    outcome: ['shot', 'abandoned'].includes(r.outcome) ? r.outcome : (r.status === 'done' ? 'shot' : null), closedAt: Number(r.closedAt || r.doneAt) || null };
+  for (const v of (Array.isArray(r.visits) ? r.visits : [])) {
+    if (!['shot', 'again', 'abandoned'].includes(v.result)) continue;
+    p.visits.push({ id: str(v.id, 40) || uid(), date: Number(v.date) || Date.now(), result: v.result, rating: Math.max(0, Math.min(5, Number(v.rating) || 0)),
+      reason: REASONS.includes(v.reason) ? v.reason : null, good: str(v.good, 5000), bad: str(v.bad, 5000), photo: await dataToBlob(v.photo) });
+  }
+  if (p.outcome && !p.closedAt) p.closedAt = Date.now();
+  return p;
+}
+$('#imp').onchange = async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text()); let n = 0;
+    for (const r of (data.pins || [])) { const p = await clean(r); if (p) { await dbPut(p); n++; } }
+    pins = (await dbAll()) || pins; renderMarkers(); refreshPages(); toast('Restored ' + n + ' pins');
+  } catch (err) { toast('That file could not be read as a Scout backup.'); }
+};
+
+/* ---------- start ---------- */
+(async () => {
+  try { idb = await openDB(); pins = (await dbAll()) || []; }
+  catch (e) { toast('This browser blocked storage. Pins will not be saved.', 6000); }
+  for (const p of pins) {
+    if (Array.isArray(p.visits) && 'outcome' in p) continue;
+    p.visits = p.visits || [];
+    p.outcome = p.status === 'done' ? 'shot' : null; p.closedAt = p.doneAt || null;
+    delete p.status; delete p.doneAt; await dbPut(p);
+  }
+  renderMarkers();
+  const act = pins.filter(isOpen);
+  if (act.length && !view) map.fitBounds(act.map(p => [p.lat, p.lng]), { padding: [70, 70], maxZoom: 15 });
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+})();
+}
+</script>
+</body>
+</html>
