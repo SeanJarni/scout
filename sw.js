@@ -3,9 +3,9 @@
    on-phone storage and never pass through this file or any server.
    Map images are NOT stored for offline use: OpenStreetMap's rules forbid it.
    VERSION is rewritten by tools/build_sw.py; a new value makes phones pick up updates. */
-const VERSION = 'd461e655365c';
+const VERSION = '2b34e6da4908';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/archivo.woff2',
-  'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
+  'icons/apple-touch-icon-v2.png', 'icons/favicon-32-v2.png', 'icons/icon-192-v2.png', 'icons/icon-512-v2.png', 'icons/icon-maskable-512-v2.png'];
 const CACHE = 'scout-' + VERSION;
 
 self.addEventListener('install', e => {
