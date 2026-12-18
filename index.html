@@ -111,8 +111,10 @@ textarea:focus,input:focus-visible,button:focus-visible{outline:2px solid var(--
 .vh img{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-top:8px;display:block}
 .vh .btn.danger{font-size:13px;min-height:32px;margin-top:4px}
 .panel{position:fixed;inset:0;z-index:700;background:var(--paper);overflow-y:auto;padding:calc(var(--st) + 72px) 16px calc(var(--sb) + 28px);display:none}
-.panel.open{display:flex;flex-direction:column}
-.panel .wrap{flex:1 0 auto;width:100%}
+.panel.open{display:block}
+.panel{-webkit-overflow-scrolling:touch}
+.pcol{min-height:100%;display:flex;flex-direction:column}
+.pcol>.wrap{flex:1 0 auto;width:100%}
 .wrap{max-width:640px;margin:0 auto}
 .panel h2{font-size:34px;line-height:1.05;font-weight:800;font-stretch:112%;margin:8px 0 4px}
 .lede{color:var(--grey);margin:0 0 14px}
@@ -1092,7 +1094,9 @@ function renderLog(){
 }
 function refreshPages(){ if (tab === 'open') renderOpen(); if (tab === 'log') renderLog(); paintFoot(); }
 for (const p of ['#pOpen', '#pLog']) {
-  const f = $('#footTpl').content.cloneNode(true); $(p).append(f);
+  const panel = $(p), col = document.createElement('div'); col.className = 'pcol';
+  while (panel.firstChild) col.append(panel.firstChild);
+  col.append($('#footTpl').content.cloneNode(true)); panel.append(col);
 }
 for (const b of document.querySelectorAll('.fnav button')) b.onclick = () => {
   const g = b.dataset.go;
