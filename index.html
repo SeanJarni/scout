@@ -160,6 +160,9 @@ body:not([data-tab=map]) .pills{display:none}
   .dock,.sheet{bottom:calc(100% - 100lvh)}
   .toast{bottom:calc(100% - 100lvh + var(--sb) + 96px)}
 }
+/* No rubber-band scrolling past the top or bottom, same as Daybook and The Daily Brief */
+html,body,.panel,.sheet{overscroll-behavior:none}
+button,input,textarea,label{touch-action:manipulation}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
