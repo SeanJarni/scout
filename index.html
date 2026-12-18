@@ -12,9 +12,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet.css">
 <style>
+@font-face{font-family:Archivo;src:url(vendor/archivo.woff2) format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}
 :root{--ink:#141414;--paper:#fff;--red:#e4002b;--grey:#6b6b6b;--line:#e3e3e3;--sheet:#fff;--muted:#f3f3f1;--green:#1f7a3a;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root{--ink:#f2f2f2;--paper:#0e0e0e;--sheet:#1a1a1a;--line:#2e2e2e;--muted:#242424;--grey:#9a9a9a;--green:#4cc274}}
@@ -128,11 +128,22 @@ textarea:focus,input:focus-visible,button:focus-visible{outline:2px solid var(--
 .backup{margin-top:28px;padding-top:18px;border-top:3px solid var(--ink)}
 .backup h4{margin:0 0 4px;font-size:17px}
 .backup p{margin:0 0 12px;color:var(--grey);font-size:14px}
+.pills{position:fixed;top:calc(var(--st) + 66px);left:12px;z-index:790;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+.pill{pointer-events:auto;border:0;border-radius:20px;padding:8px 14px;font-weight:700;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.pill[hidden]{display:none}
+#nudge{background:var(--sheet);color:var(--red);border:2px solid var(--red)}
+#offline{background:var(--ink);color:var(--paper)}
+body:not([data-tab=map]) .pills{display:none}
+.bstat{font-weight:700;color:var(--ink)!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body>
+<body data-tab="map">
 <div id="map"></div>
+<div class="pills">
+  <button class="pill" id="nudge" hidden>Back up &middot; <span id="nudgeTxt"></span></button>
+  <div class="pill" id="offline" hidden>Offline: pins and GPS still work</div>
+</div>
 
 <header class="top">
   <div class="brand">Scout</div>
@@ -254,8 +265,10 @@ textarea:focus,input:focus-visible,button:focus-visible{outline:2px solid var(--
     </div>
     <div id="logList"></div>
     <div class="backup">
-      <h4>Backup</h4>
-      <p>Your pins, notes and photos live only on this phone, in this browser. Save a backup file every so often, and before you ever clear Safari data.</p>
+      <h4>Your data</h4>
+      <p>Your pins, photos, locations and notes are stored only inside this app on this phone. Nothing is sent to GitHub, Claude or anyone else; the website only supplies the blank app.</p>
+      <p>Save backup makes a single file you keep. Choose <b>On My iPhone</b> in Files to keep it off the cloud. Restore adds that file back, for example on a new phone, or from Safari into the Home Screen app.</p>
+      <p class="bstat" id="bStat"></p>
       <div class="acts" style="margin-top:0">
         <button class="btn main" id="exp">Save backup</button>
         <label class="btn" for="imp">Restore backup</label>
@@ -267,7 +280,7 @@ textarea:focus,input:focus-visible,button:focus-visible{outline:2px solid var(--
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vendor/leaflet.js"></script>
 <script>
 /* SunCalc 1.9.0 (c) 2014 Vladimir Agafonkin, BSD-2-Clause, https://github.com/mourner/suncalc */
 /*
@@ -658,6 +671,8 @@ function arm(btn, label, armedLabel, action){
 /* ---------- map ---------- */
 let view = null; try { view = JSON.parse(ls.get('scout-view')); } catch (e) {}
 const map = L.map('map', { zoomControl: false }).setView(view ? [view.lat, view.lng] : [33.749, -84.388], view ? view.z : 11);
+const Grid = L.GridLayer.extend({ createTile(){ const c = document.createElement('canvas'), z = this.getTileSize(); c.width = z.x; c.height = z.y; const g = c.getContext('2d'); g.strokeStyle = 'rgba(0,0,0,.09)'; g.strokeRect(.5, .5, z.x, z.y); return c; } });
+new Grid({ zIndex: 0 }).addTo(map);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
 map.on('moveend', () => { const c = map.getCenter(); ls.set('scout-view', JSON.stringify({ lat: c.lat, lng: c.lng, z: map.getZoom() })); });
 
@@ -683,7 +698,22 @@ function renderMarkers(){
   for (const [id, m] of markers) if (!live.has(id)) { map.removeLayer(m); markers.delete(id); }
   $('#cOpen').textContent = pins.filter(isOpen).length || '';
 }
-async function save(p){ await dbPut(p); renderMarkers(); }
+async function save(p){ await dbPut(p); markChange(p.id); renderMarkers(); }
+
+/* ---------- backup tracking ---------- */
+function bkIds(){ try { return JSON.parse(ls.get('scout-bk-ids')) || []; } catch (e) { return []; } }
+function markChange(id){ const ids = bkIds(); if (!ids.includes(id)) { ids.push(id); ls.set('scout-bk-ids', JSON.stringify(ids)); } paintBackup(); }
+function markBackedUp(){ ls.set('scout-bk-last', String(Date.now())); ls.set('scout-bk-ids', '[]'); paintBackup(); }
+function paintBackup(){
+  const n = bkIds().length, last = +ls.get('scout-bk-last') || 0, days = last ? (Date.now() - last) / 864e5 : Infinity;
+  const ch = n + (n === 1 ? ' spot changed' : ' spots changed');
+  $('#nudge').hidden = !(n > 0 && (days >= 7 || n >= 5));
+  $('#nudgeTxt').textContent = ch;
+  $('#bStat').textContent = (last ? 'Last backup ' + fmtDate(last) : 'Never backed up') + ' \u00b7 ' + (n ? ch + ' since' : 'up to date');
+}
+$('#nudge').onclick = () => { showTab('log'); $('.backup').scrollIntoView({ block: 'start' }); };
+function paintOnline(){ $('#offline').hidden = navigator.onLine; }
+addEventListener('online', paintOnline); addEventListener('offline', paintOnline);
 
 function showMe(c){
   me = { lat: c.latitude, lng: c.longitude };
@@ -696,7 +726,7 @@ function locate(onFix, onFail){
   navigator.geolocation.getCurrentPosition(pos => { showMe(pos.coords); onFix(pos.coords); }, err => {
     onFail && onFail();
     toast(err.code === 1 ? 'Location is blocked. Allow it for this site in Settings, or use + to place a pin.' : 'No GPS fix yet. Try again, or use + to place it by hand.', 4200);
-  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+  }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 10000 });
 }
 
 /* ---------- creating pins ---------- */
@@ -844,7 +874,7 @@ $('#reopen').onclick = async () => {
 function resetDel(){ const b = $('#del'); b.classList.remove('armed'); b.textContent = 'Delete pin'; }
 arm($('#del'), 'Delete pin', 'Tap again to delete for good', async () => {
   const id = cur; clearTimeout(saveT); saveT = null;
-  await dbDel(id); pins = pins.filter(p => p.id !== id);
+  await dbDel(id); pins = pins.filter(p => p.id !== id); markChange(id);
   closeSheet(); renderMarkers(); refreshPages(); toast('Pin deleted');
 });
 
@@ -954,7 +984,7 @@ function showTab(t){
   tab = t;
   $('#tMap').classList.toggle('on', t === 'map'); $('#tOpen').classList.toggle('on', t === 'open'); $('#tLog').classList.toggle('on', t === 'log');
   $('#pOpen').classList.toggle('open', t === 'open'); $('#pLog').classList.toggle('open', t === 'log');
-  $('#dock').style.display = t === 'map' ? '' : 'none';
+  $('#dock').style.display = t === 'map' ? '' : 'none'; document.body.dataset.tab = t;
   if (t !== 'map') closeSheet();
   if (t === 'open') { if (sortMode === 'nearest' && !me) locate(() => renderOpen()); renderOpen(); }
   if (t === 'log') renderLog();
@@ -978,10 +1008,10 @@ $('#exp').onclick = async () => {
   const blob = new Blob([JSON.stringify({ app: 'scout', v: 2, exported: Date.now(), pins: out })], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Scout backup' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [file], title: 'Scout backup' }); markBackedUp(); toast('Backup saved'); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+  document.body.appendChild(a); a.click(); markBackedUp(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
 };
 const str = (x, n) => String(x || '').slice(0, n);
 async function clean(r){
@@ -1021,6 +1051,8 @@ $('#imp').onchange = async e => {
   const act = pins.filter(isOpen);
   if (act.length && !view) map.fitBounds(act.map(p => [p.lat, p.lng]), { padding: [70, 70], maxZoom: 15 });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  paintBackup(); paintOnline();
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 }
 </script>
