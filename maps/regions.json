@@ -1,0 +1,4 @@
+[
+  { "id": "atlanta", "name": "Atlanta and Cobb County", "file": "maps/atlanta.pmtiles", "maxZoom": 13, "bbox": [-84.80, 33.60, -84.20, 34.25] },
+  { "id": "death-valley", "name": "Death Valley", "file": "maps/death-valley.pmtiles", "maxZoom": 13, "bbox": [-117.80, 35.50, -115.90, 37.40] }
+]

@@ -1,0 +1,44 @@
+# Builds the offline map files Scout downloads to the phone.
+# Runs on GitHub's computers when started from the Actions tab (or when this file changes).
+# Map data: Protomaps daily build of OpenStreetMap (ODbL), which may be stored and used offline.
+name: Build offline maps
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/offline-maps.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the pmtiles tool
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download -R protomaps/go-pmtiles -p '*Linux_x86_64.tar.gz' -O pm.tgz
+          tar xzf pm.tgz pmtiles && ./pmtiles version
+      - name: Find the newest map build
+        run: |
+          for i in $(seq 0 14); do
+            d=$(date -u -d "-$i day" +%Y%m%d)
+            if curl -sfI "https://build.protomaps.com/$d.pmtiles" >/dev/null; then
+              echo "SRC=https://build.protomaps.com/$d.pmtiles" >> "$GITHUB_ENV"; echo "Using $d"; exit 0
+            fi
+          done
+          echo "No recent build found"; exit 1
+      - name: Cut out each region
+        run: |
+          mkdir -p maps
+          ./pmtiles extract "$SRC" maps/atlanta.pmtiles      --bbox=-84.80,33.60,-84.20,34.25 --maxzoom=13
+          ./pmtiles extract "$SRC" maps/death-valley.pmtiles --bbox=-117.80,35.50,-115.90,37.40 --maxzoom=13
+          ls -la maps
+          for f in maps/*.pmtiles; do s=$(stat -c%s "$f"); [ "$s" -lt 95000000 ] || { echo "$f too big ($s bytes)"; exit 1; }; done
+      - name: Save the map files to the repository
+        run: |
+          rm -f pm.tgz pmtiles
+          git config user.name "Scout map builder"
+          git config user.email "SeanJarni@users.noreply.github.com"
+          git add maps/*.pmtiles
+          git commit -m "Update offline map files" || echo "No changes"
+          git push
