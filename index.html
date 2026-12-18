@@ -19,8 +19,14 @@
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root{--ink:#f2f2f2;--paper:#0e0e0e;--sheet:#1a1a1a;--line:#2e2e2e;--muted:#242424;--grey:#9a9a9a;--green:#4cc274}}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:16px/1.45 Archivo,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
-#map{position:fixed;inset:0;z-index:1;background:#d9d9d4}
+html,body{margin:0;height:100%;background:#d9d9d4;color:var(--ink);font:16px/1.45 Archivo,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#map{position:fixed;top:0;left:0;width:100%;height:100%;height:100lvh;z-index:1;background:#d9d9d4}
+.panel,.sheet{color:var(--ink)}
+.maprow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.maprow b{display:block}
+.maprow span{font-size:13px;color:var(--grey)}
+.maprow .acts{margin:0;flex-wrap:nowrap}
+#gps{background:#2a7de1;color:#fff}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .top{position:fixed;top:0;left:0;right:0;z-index:800;padding:calc(var(--st) + 10px) 12px 10px;display:flex;align-items:center;gap:8px;pointer-events:none}
@@ -143,6 +149,7 @@ body:not([data-tab=map]) .pills{display:none}
 <div class="pills">
   <button class="pill" id="nudge" hidden>Back up &middot; <span id="nudgeTxt"></span></button>
   <div class="pill" id="offline" hidden>Offline: pins and GPS still work</div>
+  <div class="pill" id="gps" hidden></div>
 </div>
 
 <header class="top">
@@ -265,6 +272,11 @@ body:not([data-tab=map]) .pills{display:none}
     </div>
     <div id="logList"></div>
     <div class="backup">
+      <h4>Offline maps</h4>
+      <p>Save a simple map of an area onto your phone so you can see where you are with no signal. When you're online, the regular map shows on top.</p>
+      <div id="mapList"></div>
+    </div>
+    <div class="backup" id="dataSec">
       <h4>Your data</h4>
       <p>Your pins, photos, locations and notes are stored only inside this app on this phone. Nothing is sent to GitHub, Claude or anyone else; the website only supplies the blank app.</p>
       <p>Save backup makes a single file you keep. Choose <b>On My iPhone</b> in Files to keep it off the cloud. Restore adds that file back, for example on a new phone, or from Safari into the Home Screen app.</p>
@@ -281,6 +293,8 @@ body:not([data-tab=map]) .pills{display:none}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="vendor/leaflet.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="vendor/protomaps-leaflet.js"></script>
 <script>
 /* SunCalc 1.9.0 (c) 2014 Vladimir Agafonkin, BSD-2-Clause, https://github.com/mourner/suncalc */
 /*
@@ -622,21 +636,24 @@ function toast(msg, ms = 2600){
 let idb = null;
 function openDB(){
   return new Promise((res, rej) => {
-    const r = indexedDB.open('scout', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('pins', { keyPath: 'id' });
+    const r = indexedDB.open('scout', 2);
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('pins')) d.createObjectStore('pins', { keyPath: 'id' }); if (!d.objectStoreNames.contains('maps')) d.createObjectStore('maps', { keyPath: 'id' }); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
-function req(mode, fn){
+function req(mode, fn, store = 'pins'){
   return new Promise((res, rej) => {
     if (!idb) { res(null); return; }
-    const r = fn(idb.transaction('pins', mode).objectStore('pins'));
+    const r = fn(idb.transaction(store, mode).objectStore(store));
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
 const dbAll = () => req('readonly', s => s.getAll());
 const dbPut = p => req('readwrite', s => s.put(p));
 const dbDel = id => req('readwrite', s => s.delete(id));
+const mapGet = id => req('readonly', s => s.get(id), 'maps');
+const mapPut = m => req('readwrite', s => s.put(m), 'maps');
+const mapDel = id => req('readwrite', s => s.delete(id), 'maps');
 
 /* ---------- helpers ---------- */
 let pins = [], cur = null, placing = false, me = null, meDot = null, meRing = null, tab = 'map';
@@ -673,7 +690,64 @@ let view = null; try { view = JSON.parse(ls.get('scout-view')); } catch (e) {}
 const map = L.map('map', { zoomControl: false }).setView(view ? [view.lat, view.lng] : [33.749, -84.388], view ? view.z : 11);
 const Grid = L.GridLayer.extend({ createTile(){ const c = document.createElement('canvas'), z = this.getTileSize(); c.width = z.x; c.height = z.y; const g = c.getContext('2d'); g.strokeStyle = 'rgba(0,0,0,.09)'; g.strokeRect(.5, .5, z.x, z.y); return c; } });
 new Grid({ zIndex: 0 }).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, zIndex: 2, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+addEventListener('resize', () => map.invalidateSize()); addEventListener('pageshow', () => map.invalidateSize());
+
+/* ---------- offline maps (Protomaps extracts of OpenStreetMap, stored on the phone) ---------- */
+const REGIONS = [
+  { id: 'atlanta', name: 'Atlanta and Cobb County', file: 'maps/atlanta.pmtiles', maxZoom: 13, bbox: [-84.80, 33.60, -84.20, 34.25] },
+  { id: 'death-valley', name: 'Death Valley', file: 'maps/death-valley.pmtiles', maxZoom: 13, bbox: [-117.80, 35.50, -115.90, 37.40] }
+];
+const offLayers = new Map(), busy = new Set();
+const fmtMB = b => (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB';
+function showOffline(r, blob){
+  if (offLayers.has(r.id)) { map.removeLayer(offLayers.get(r.id)); offLayers.delete(r.id); }
+  if (!blob || typeof protomapsL === 'undefined' || typeof pmtiles === 'undefined') return;
+  try {
+    const src = new pmtiles.PMTiles(new pmtiles.FileSource(new File([blob], r.id + '.pmtiles')));
+    const b = r.bbox, layer = protomapsL.leafletLayer({ url: src, flavor: 'light', lang: 'en', maxDataZoom: r.maxZoom,
+      bounds: L.latLngBounds([b[1], b[0]], [b[3], b[2]]), attribution: 'Offline map: Protomaps, OpenStreetMap' });
+    layer.addTo(map); layer.setZIndex(1); offLayers.set(r.id, layer);
+  } catch (e) { console.error(e); }
+}
+async function renderMaps(){
+  const box = $('#mapList'); if (!box) return; box.innerHTML = '';
+  for (const r of REGIONS) {
+    const m = await mapGet(r.id).catch(() => null);
+    const row = document.createElement('div'); row.className = 'maprow';
+    row.innerHTML = '<div><b></b><span></span></div><div class="acts"></div>';
+    row.querySelector('b').textContent = r.name;
+    const st = row.querySelector('span'), acts = row.querySelector('.acts');
+    st.textContent = busy.has(r.id) ? 'Downloading\u2026' : m ? 'Saved on phone \u00b7 ' + fmtMB(m.size) + ' \u00b7 ' + fmtDate(m.saved) : 'Not saved';
+    st.id = 'mst-' + r.id;
+    const go = document.createElement('button'); go.className = 'btn' + (m ? '' : ' main'); go.textContent = m ? 'Update' : 'Save';
+    go.disabled = busy.has(r.id); go.onclick = () => downloadMap(r);
+    acts.append(go);
+    if (m) {
+      const view = document.createElement('button'); view.className = 'btn'; view.textContent = 'View';
+      view.onclick = () => { showTab('map'); map.fitBounds([[r.bbox[1], r.bbox[0]], [r.bbox[3], r.bbox[2]]]); };
+      const rm = document.createElement('button'); rm.className = 'btn danger'; rm.textContent = 'Remove';
+      arm(rm, 'Remove', 'Tap again', async () => { await mapDel(r.id); showOffline(r, null); renderMaps(); toast(r.name + ' map removed'); });
+      acts.prepend(view); acts.append(rm);
+    }
+    box.append(row);
+  }
+}
+async function downloadMap(r){
+  if (!navigator.onLine) { toast('Connect to Wi-Fi to save a map'); return; }
+  busy.add(r.id); renderMaps();
+  try {
+    const res = await fetch(r.file, { cache: 'no-store' });
+    if (!res.ok) throw new Error('missing');
+    const total = +res.headers.get('content-length') || 0, reader = res.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length;
+      const st = document.getElementById('mst-' + r.id); if (st) st.textContent = 'Downloading\u2026 ' + (total ? Math.round(100 * got / total) + '%' : fmtMB(got)); }
+    const blob = new Blob(parts, { type: 'application/octet-stream' });
+    await mapPut({ id: r.id, blob, size: blob.size, saved: Date.now() });
+    showOffline(r, blob); toast(r.name + ' map saved on your phone');
+  } catch (e) { toast(e.message === 'missing' ? 'That map is not ready yet. Try again in a few minutes.' : 'Download stopped. Try again on Wi-Fi.', 4200); }
+  busy.delete(r.id); renderMaps();
+}
 map.on('moveend', () => { const c = map.getCenter(); ls.set('scout-view', JSON.stringify({ lat: c.lat, lng: c.lng, z: map.getZoom() })); });
 
 function icon(p){
@@ -711,7 +785,7 @@ function paintBackup(){
   $('#nudgeTxt').textContent = ch;
   $('#bStat').textContent = (last ? 'Last backup ' + fmtDate(last) : 'Never backed up') + ' \u00b7 ' + (n ? ch + ' since' : 'up to date');
 }
-$('#nudge').onclick = () => { showTab('log'); $('.backup').scrollIntoView({ block: 'start' }); };
+$('#nudge').onclick = () => { showTab('log'); $('#dataSec').scrollIntoView({ block: 'start' }); };
 function paintOnline(){ $('#offline').hidden = navigator.onLine; }
 addEventListener('online', paintOnline); addEventListener('offline', paintOnline);
 
@@ -721,7 +795,22 @@ function showMe(c){
   meRing = L.circle([me.lat, me.lng], { radius: c.accuracy || 0, color: '#2a7de1', weight: 1, fillOpacity: .12, interactive: false }).addTo(map);
   meDot = L.circleMarker([me.lat, me.lng], { radius: 7, color: '#fff', weight: 3, fillColor: '#2a7de1', fillOpacity: 1, interactive: false }).addTo(map);
 }
+let lastFix = null, watchId = null, watchT = null, centered = false;
+function gpsPill(txt){ const g = $('#gps'); g.hidden = !txt; g.textContent = txt || ''; }
+function startWatch(){
+  if (!navigator.geolocation || watchId !== null) return;
+  if (!lastFix) gpsPill('Finding your location\u2026');
+  clearTimeout(watchT); watchT = setTimeout(() => { if (!lastFix) gpsPill('No GPS fix yet. Works best outside with open sky.'); }, 20000);
+  watchId = navigator.geolocation.watchPosition(pos => {
+    lastFix = { c: pos.coords, t: Date.now() }; showMe(pos.coords); gpsPill('');
+    if (!centered) { centered = true; if (!map.getBounds().contains([pos.coords.latitude, pos.coords.longitude])) map.setView([pos.coords.latitude, pos.coords.longitude], Math.max(map.getZoom(), 13)); }
+  }, err => { if (err.code === 1) { gpsPill('Location is off for Scout. Turn it on in Settings.'); stopWatch(); } }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 60000 });
+}
+function stopWatch(){ if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null; clearTimeout(watchT); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopWatch(); else startWatch(); });
+const freshFix = () => lastFix && Date.now() - lastFix.t < 20000 && (lastFix.c.accuracy || 999) <= 150 ? lastFix.c : null;
 function locate(onFix, onFail){
+  const f = freshFix(); if (f) { onFix(f); return; }
   if (!navigator.geolocation) { toast('Location is not available here. Use the + button to place a pin.'); onFail && onFail(); return; }
   navigator.geolocation.getCurrentPosition(pos => { showMe(pos.coords); onFix(pos.coords); }, err => {
     onFail && onFail();
@@ -744,7 +833,7 @@ $('#drop').onclick = () => {
     openSheet(p.id); toast('Pin dropped');
   }, resetDrop);
 };
-$('#locate').onclick = () => locate(c => map.setView([c.latitude, c.longitude], Math.max(map.getZoom(), 15)));
+$('#locate').onclick = () => { startWatch(); if (lastFix) map.setView([lastFix.c.latitude, lastFix.c.longitude], Math.max(map.getZoom(), 15)); locate(c => map.setView([c.latitude, c.longitude], Math.max(map.getZoom(), 15))); };
 $('#place').onclick = () => {
   placing = !placing; $('#place').classList.toggle('on', placing);
   if (placing) { closeSheet(); toast('Tap the map where the spot is', 0); } else $('#toast').classList.remove('show');
@@ -1051,7 +1140,9 @@ $('#imp').onchange = async e => {
   const act = pins.filter(isOpen);
   if (act.length && !view) map.fitBounds(act.map(p => [p.lat, p.lng]), { padding: [70, 70], maxZoom: 15 });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  paintBackup(); paintOnline();
+  paintBackup(); paintOnline(); startWatch();
+  for (const r of REGIONS) { const m = await mapGet(r.id).catch(() => null); if (m) showOffline(r, m.blob); }
+  renderMaps();
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 }
