@@ -111,7 +111,8 @@ textarea:focus,input:focus-visible,button:focus-visible{outline:2px solid var(--
 .vh img{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-top:8px;display:block}
 .vh .btn.danger{font-size:13px;min-height:32px;margin-top:4px}
 .panel{position:fixed;inset:0;z-index:700;background:var(--paper);overflow-y:auto;padding:calc(var(--st) + 72px) 16px calc(var(--sb) + 28px);display:none}
-.panel.open{display:block}
+.panel.open{display:flex;flex-direction:column}
+.panel .wrap{flex:1 0 auto;width:100%}
 .wrap{max-width:640px;margin:0 auto}
 .panel h2{font-size:34px;line-height:1.05;font-weight:800;font-stretch:112%;margin:8px 0 4px}
 .lede{color:var(--grey);margin:0 0 14px}
@@ -142,7 +143,7 @@ textarea:focus,input:focus-visible,button:focus-visible{outline:2px solid var(--
 body:not([data-tab=map]) .pills{display:none}
 .bstat{font-weight:700;color:var(--ink)!important}
 .panel{padding-bottom:0}
-.appfoot{background:#141414;color:#e6e3df;margin:36px -16px 0;padding:28px 22px calc(28px + var(--sb));position:relative}
+.appfoot{flex:none;background:#141414;color:#e6e3df;margin:36px -16px 0;padding:28px 22px calc(28px + var(--sb));position:relative}
 .appfoot::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#e4002b,#ff5a5f,#e4002b)}
 .appfoot .fin{max-width:640px;margin:0 auto;display:grid;gap:16px}
 .fbrand{display:flex;align-items:center;gap:10px}
@@ -153,6 +154,12 @@ body:not([data-tab=map]) .pills{display:none}
 .fnav button{border:0;background:none;color:#e6e3df;font-size:14px;font-weight:600;padding:4px 0;min-height:32px}
 .fmeta{font-size:13px;line-height:1.6;color:#a9a5a0}
 .fsmall{font-size:12px;color:#86827d;border-top:1px solid rgba(255,255,255,.1);padding-top:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+/* Home Screen app on iPhone: fixed layers stop short of the bottom edge, so size them to the full screen */
+@media (display-mode:standalone){
+  .panel{bottom:auto;height:100lvh}
+  .dock,.sheet{bottom:calc(100% - 100lvh)}
+  .toast{bottom:calc(100% - 100lvh + var(--sb) + 96px)}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
