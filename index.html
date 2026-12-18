@@ -20,7 +20,7 @@
 @media (prefers-color-scheme:dark){:root{--ink:#f2f2f2;--paper:#0e0e0e;--sheet:#1a1a1a;--line:#2e2e2e;--muted:#242424;--grey:#9a9a9a;--green:#4cc274}}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#d9d9d4;color:var(--ink);font:16px/1.45 Archivo,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
-#map{position:fixed;top:0;left:0;width:100%;height:calc(100% + var(--gap,0px));z-index:1;background:#d9d9d4}
+#map{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;background:#d9d9d4}
 .panel,.sheet{color:var(--ink)}
 .maprow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
 .maprow b{display:block}
@@ -30,13 +30,14 @@ html,body{margin:0;height:100%;background:#d9d9d4;color:var(--ink);font:16px/1.4
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .top{position:fixed;top:0;left:0;right:0;z-index:800;padding:calc(var(--st) + 10px) 12px 10px;display:flex;align-items:center;gap:8px;pointer-events:none}
-.brand{pointer-events:auto;background:var(--red);color:#fff;font-weight:800;font-stretch:112%;padding:9px 12px;border-radius:12px;font-size:17px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.brand{pointer-events:none;display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:800;font-stretch:115%;font-size:24px;letter-spacing:-.01em;text-shadow:0 0 8px var(--paper),0 0 3px var(--paper),0 0 1px var(--paper)}
+.brand img{width:30px;height:30px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .seg{pointer-events:auto;margin-left:auto;display:flex;background:var(--sheet);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:3px}
 .seg button{border:0;background:none;padding:8px 11px;border-radius:9px;font-weight:600;min-height:40px;display:flex;gap:5px;align-items:center}
 .seg button.on{background:var(--ink);color:var(--paper)}
 .badge{font-size:12px;background:var(--red);color:#fff;border-radius:9px;padding:0 6px;line-height:18px}
 .badge:empty{display:none}
-.dock{position:fixed;left:0;right:0;bottom:0;z-index:500;padding:12px 14px calc(var(--sb) + 18px);display:flex;align-items:center;justify-content:center;gap:12px;pointer-events:none}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:500;padding:12px 14px calc(var(--sb) + 14px);display:flex;align-items:center;justify-content:center;gap:12px;pointer-events:none}
 .dock>*{pointer-events:auto}
 .drop{border:0;background:var(--red);color:#fff;font-weight:800;font-stretch:112%;font-size:19px;padding:0 26px;height:64px;border-radius:32px;box-shadow:0 6px 18px rgba(228,0,43,.4);display:flex;align-items:center;gap:10px;white-space:nowrap}
 .drop:active{transform:scale(.97)}
@@ -110,7 +111,7 @@ textarea:focus,input:focus-visible,button:focus-visible{outline:2px solid var(--
 .vh p{margin:4px 0 0;font-size:15px}
 .vh img{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-top:8px;display:block}
 .vh .btn.danger{font-size:13px;min-height:32px;margin-top:4px}
-.panel{position:fixed;top:0;left:0;right:0;height:calc(100% + var(--gap,0px));z-index:700;background:var(--paper);overflow-y:auto;padding:calc(var(--st) + 72px) 16px calc(var(--sb) + 28px);display:none}
+.panel{position:fixed;top:0;left:0;right:0;height:100%;z-index:700;background:var(--paper);overflow-y:auto;padding:calc(var(--st) + 72px) 16px calc(var(--sb) + 28px);display:none}
 .panel.open{display:block}
 .panel{-webkit-overflow-scrolling:touch}
 .pcol{min-height:100%;display:flex;flex-direction:column}
@@ -157,11 +158,8 @@ body:not([data-tab=map]) .pills{display:none}
 .fmeta{font-size:13px;line-height:1.6;color:#a9a5a0}
 .fsmall{font-size:12px;color:#86827d;border-top:1px solid rgba(255,255,255,.1);padding-top:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 /* Home Screen app on iPhone: fixed layers stop short of the bottom edge, so size them to the full screen */
-/* --gap is measured by script: the strip at the bottom of the screen that iPhone leaves out of a Home Screen app's page */
-.dock,.sheet{bottom:calc(-1 * var(--gap,0px))}
-.toast{bottom:calc(var(--sb) + 96px - var(--gap,0px))}
-html{background:#d9d9d4}
-html.pages,html.pages body{background:#141414}
+/* iPhone Home Screen apps leave a strip at the very bottom that the page can't draw in; it shows this color */
+html,body{background:#141414}
 /* No rubber-band scrolling past the top or bottom, same as Daybook and The Daily Brief */
 html,body,.panel,.sheet{overscroll-behavior:none}
 button,input,textarea,label{touch-action:manipulation}
@@ -177,7 +175,7 @@ button,input,textarea,label{touch-action:manipulation}
 </div>
 
 <header class="top">
-  <div class="brand">Scout</div>
+  <div class="brand"><img src="icons/apple-touch-icon-v2.png" alt="">Scout</div>
   <nav class="seg">
     <button id="tMap" class="on">Map</button>
     <button id="tOpen">To shoot <span class="badge" id="cOpen"></span></button>
@@ -725,7 +723,8 @@ function fitScreen(){
   const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const full = innerWidth > innerHeight ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
   const gap = app ? full - innerHeight : 0;
-  document.documentElement.style.setProperty('--gap', (gap > 0 && gap < 140 ? gap : 0) + 'px');
+  // When iPhone has already left out the bottom strip, don't add the home-bar spacing a second time
+  if (gap > 20 && gap < 140) document.documentElement.style.setProperty('--sb', '0px'); else document.documentElement.style.removeProperty('--sb');
   map.invalidateSize();
 }
 addEventListener('resize', fitScreen); addEventListener('orientationchange', () => setTimeout(fitScreen, 300)); addEventListener('pageshow', fitScreen); fitScreen();
